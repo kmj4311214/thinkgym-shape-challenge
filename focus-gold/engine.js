@@ -1,0 +1,6 @@
+export const rand=n=>Math.floor(Math.random()*n);
+export function initialState(game){return {order:Array.from({length:game.cups},(_,i)=>i),targets:game.mode==='empty'?[0,1]:game.targets===2?[0,game.cups-1]:[rand(game.cups)],history:[],count:0};}
+export function swap(state,a,b){const next={...state,order:[...state.order],history:[...state.history,[a,b]],count:state.count+1};[next.order[a],next.order[b]]=[next.order[b],next.order[a]];return next;}
+export function answerSlots(game,state){return state.order.flatMap((id,i)=>(game.mode==='empty'?!state.targets.includes(id):state.targets.includes(id))?[i]:[]);}
+export function correct(game,state,selected){if(game.mode==='count')return selected.length===1&&Number(selected[0])===state.count;return [...answerSlots(game,state)].sort((a,b)=>a-b).join(',')===[...selected].sort((a,b)=>a-b).join(',');}
+export function positions(n,layout){if(layout==='ring')return Array.from({length:n},(_,i)=>({x:50+35*Math.sin(i/n*Math.PI*2),y:49-34*Math.cos(i/n*Math.PI*2)}));const cols=n<=3?3:n<=6?3:n===8?4:n===9?3:4;const rows=Math.ceil(n/cols);return Array.from({length:n},(_,i)=>({x:50+(i%cols-(cols-1)/2)*(n<=3?30:23),y:50+(Math.floor(i/cols)-(rows-1)/2)*25}));}

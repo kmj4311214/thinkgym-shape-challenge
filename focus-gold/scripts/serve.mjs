@@ -1,0 +1,3 @@
+import http from 'node:http'; import {readFile} from 'node:fs/promises'; import path from 'node:path';
+const root=process.cwd();const types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+http.createServer(async(req,res)=>{try{const p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+path.sep)&&p!==root)throw Error(); const f=p===root?path.join(root,'index.html'):p;const b=await readFile(f);res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});res.end(b)}catch{res.writeHead(404);res.end('Not found')}}).listen(5173,'127.0.0.1',()=>console.log('Local: http://127.0.0.1:5173'));
