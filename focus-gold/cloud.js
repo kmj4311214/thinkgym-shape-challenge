@@ -10,3 +10,7 @@ export function logout(){const t=session?.access_token;session=null;localStorage
 export async function saveResult(result){const t=await token();await request('/rest/v1/focus_gold_results?on_conflict=id',{method:'POST',token:t,body:{id:result.id,user_id:session.user.id,game_id:result.gameId,correct:result.correct,response_ms:result.responseMs,created_at:result.date}});}
 export async function loadResults(){const t=await token();return (await request('/rest/v1/focus_gold_results?select=id,game_id,correct,response_ms,created_at&order=created_at.desc&limit=500',{token:t})).map(r=>({id:r.id,gameId:r.game_id,correct:r.correct,responseMs:r.response_ms,date:r.created_at,synced:true}));}
 export async function cloudCatalog(){return request('/rest/v1/focus_gold_programs?select=id&limit=30');}
+async function mission(body){return request('/functions/v1/focus-gold-passes',{method:'POST',body});}
+export const startMission=(gameId,name)=>mission({action:'start',gameId,name});
+export const completeMission=(attempt,selected)=>mission({action:'answer',id:attempt.id,token:attempt.token,selected});
+export const passList=(gameId,offset=0)=>request('/rest/v1/focus_gold_passes?select=player_name,passed_at&game_id=eq.'+encodeURIComponent(gameId)+'&order=passed_at.desc,attempt_id.desc&limit=20&offset='+offset);
