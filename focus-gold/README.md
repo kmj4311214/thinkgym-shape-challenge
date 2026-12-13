@@ -91,3 +91,16 @@ points-schema.sql은 일일 적립 원장, 프로그램별 첫 통과 날짜, �
 참고한 동기 설계: Duolingo 주간 리그와 성장 배지의 꾸준한 활동·성취 표시 방식을 이 프로그램에 맞게 재구성했습니다. https://blog.duolingo.com/duolingo-leagues-leaderboards/ 및 https://blog.duolingo.com/achievement-badges/
 
 실제 플레이 보상의 참고 사례: Xbox의 일일·주간·월간 플레이 퀘스트. https://news.xbox.com/en-us/2025/01/06/xbox-quests-rewards-game-pass/ (이 프로그램의 1/10/6/3P 수치는 자체 운영 규칙입니다.)
+
+
+## 집중 여정 배지 (2026-12-13)
+
+Nike NRC의 개인 기록·활동 지속 성취(https://www.nike.com/nrc-app), Apple 활동의 개인 기록·연속 활동·주요 이정표(https://support.apple.com/en-mide/guide/watch/apd3bf6d85a6/watchos)를 참고했다. 달리기 거리나 운동 링 대신 실제 집중력 경기의 완주·다양성·어려운 미션·재도전을 보상한다. 로고·디자인·배지 명칭은 복제하지 않았다. 효과에 대한 실험 결과를 주장하는 기능은 아니다.
+
+12종: 첫 완주, 첫 통과, 누적 참여 3/7/30일, 서로 다른 프로그램 통과 3/10/20개, 어려움 통과 1/3개, 실패 후 같은 프로그램을 새로 시작해 통과, 월간 서로 다른 8일 완주. 참여일·월간은 오답도 인정하며 연속 참여는 요구하지 않는다. 한국시간 기준, 같은 날 반복은 참여일에 중복되지 않는다.
+
+포인트 제도 도입 후 시작해 서버에서 확정된 경기부터 소급 반영한다. 배지 조회도 기존의 검증된 기록을 반영할 수 있지만 접속만으로 경기 횟수가 늘지는 않는다. 획득 시각은 서버가 조건 충족을 확인해 저장한 시각이다. 영구 배지는 취소하지 않고 월간 배지는 YYYY-MM별로 보관한다. 매달 목표는 8일로 새로 시작한다. 포인트 추가 지급은 없다. 같은 이름·공백·대소문자 정규화 정책은 기존 포인트와 동일하므로 이름만으로 본인 인증은 되지 않는다.
+
+보관함은 메인·프로그램 준비/결과·내 기록의 포인트 조회 영역에 있다. 진행률과 다음 달성에 가장 가까운 목표를 표시한다. badges.js는 렌더링만 수행하며 판정과 저장은 service_role 전용 focus_gold_badges RPC가 처리한다. 전용 RLS 테이블 focus_gold_badge_awards의 고유 키와 이름별 트랜잭션 잠금으로 중복 지급을 막는다. 배지 저장 실패가 이미 완료한 경기 결과 저장을 취소하지 않으며 다음 조회에서 재처리된다.
+
+DB 적용: badges-schema.sql (기존 points-schema.sql 적용 후). 검증: node --test tests/*.test.mjs, node scripts/build.mjs, badges-tests.sql 전체 트랜잭션 실행(롤백). 기존 점수·음악·통과 명단은 유지한다.

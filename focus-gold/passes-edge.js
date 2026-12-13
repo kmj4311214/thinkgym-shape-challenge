@@ -10,7 +10,8 @@ Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{heade
  if(body.action==='points'){
   const name=typeof body.name==='string'?body.name.normalize('NFC').trim().replace(/\s+/g,' '):'';
   if(name.length>20||/[<>\u0000-\u001f\u007f]/.test(name)||body.gameId&&!games.some(g=>g.id===body.gameId))return reply({error:'이름과 프로그램을 확인해주세요.'},400);
-  return reply(await db('rpc/focus_gold_points_snapshot','POST',{p_name:name,p_game:body.gameId||null}));
+  const data=await db('rpc/focus_gold_points_snapshot','POST',{p_name:name,p_game:body.gameId||null});
+  try{data.badges=await db('rpc/focus_gold_badges','POST',{p_name:name});}catch{data.badges=null;}return reply(data);
  }
  if(body.action==='start'){
   const g=games.find(g=>g.id===body.gameId);const name=typeof body.name==='string'?body.name.normalize('NFC').trim().replace(/\s+/g,' '):'';
@@ -26,7 +27,8 @@ Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{heade
   let attempt=(await db('focus_gold_attempts?id=eq.'+body.id+'&token_hash=eq.'+await hash(body.token)+'&limit=1'))[0];if(!attempt)return reply({error:'검사 정보를 확인할 수 없습니다. 다시 시작해주세요.'},403);
   const elapsed=Date.now()-Date.parse(attempt.started_at);if(!attempt.finalized_at){if(elapsed<attempt.min_duration_ms)return reply({error:'검사 진행이 완료된 뒤 답을 제출해주세요.'},409);if(elapsed>86400000)return reply({error:'검사가 만료되었습니다. 다시 시작해주세요.'},410);
   }
-  return reply(await db('rpc/focus_gold_finish','POST',{p_id:body.id,p_token_hash:await hash(body.token),p_selected:body.selected}));
+  const data=await db('rpc/focus_gold_finish','POST',{p_id:body.id,p_token_hash:await hash(body.token),p_selected:body.selected});
+  try{const b=await db('rpc/focus_gold_badges','POST',{p_name:attempt.player_name});data.newBadges=b.newAwards.map(a=>b.definitions.find(d=>d.id===a.badge_id)?.title).filter(Boolean);}catch{data.badgesPending=true;}return reply(data);
  }
  return reply({error:'지원하지 않는 요청입니다.'},400);
 }catch(e){console.error('focus-gold-passes request failed',e instanceof SyntaxError?'invalid-json':'request-error');return reply({error:'기록 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.'},e instanceof SyntaxError?400:503);}});
