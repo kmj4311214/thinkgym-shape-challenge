@@ -13,4 +13,5 @@ export async function cloudCatalog(){return request('/rest/v1/focus_gold_program
 async function mission(body){return request('/functions/v1/focus-gold-passes',{method:'POST',body});}
 export const startMission=(gameId,name)=>mission({action:'start',gameId,name});
 export const completeMission=(attempt,selected)=>mission({action:'answer',id:attempt.id,token:attempt.token,selected});
+export const pointsSnapshot=(name,gameId)=>mission({action:'points',name,gameId});
 export const passList=(gameId,offset=0)=>request('/rest/v1/focus_gold_passes?select=player_name,passed_at&game_id=eq.'+encodeURIComponent(gameId)+'&order=passed_at.desc,attempt_id.desc&limit=20&offset='+offset);

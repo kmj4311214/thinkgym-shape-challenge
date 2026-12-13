@@ -7,6 +7,11 @@ const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SH
 async function db(path,method='GET',body,prefer='return=representation'){const r=await fetch(base+'/rest/v1/'+path,{method,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:prefer},...(body?{body:JSON.stringify(body)}:{})});if(!r.ok)throw Error('storage');const text=await r.text();return text?JSON.parse(text):null;}
 const validId=s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s);
 Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{headers:cors});if(req.method!=='POST')return reply({error:'POST 요청만 지원합니다.'},405);try{if(Number(req.headers.get('content-length')||0)>4096)return reply({error:'요청이 너무 큽니다.'},413);const text=await req.text();if(text.length>4096)return reply({error:'요청이 너무 큽니다.'},413);const body=JSON.parse(text);
+ if(body.action==='points'){
+  const name=typeof body.name==='string'?body.name.normalize('NFC').trim().replace(/\s+/g,' '):'';
+  if(name.length>20||/[<>\u0000-\u001f\u007f]/.test(name)||body.gameId&&!games.some(g=>g.id===body.gameId))return reply({error:'이름과 프로그램을 확인해주세요.'},400);
+  return reply(await db('rpc/focus_gold_points_snapshot','POST',{p_name:name,p_game:body.gameId||null}));
+ }
  if(body.action==='start'){
   const g=games.find(g=>g.id===body.gameId);const name=typeof body.name==='string'?body.name.normalize('NFC').trim().replace(/\s+/g,' '):'';
   if(!g||!name||name.length>20||/[<>\u0000-\u001f\u007f]/.test(name))return reply({error:'이름을 1~20자로 입력해주세요.'},400);
@@ -20,11 +25,8 @@ Deno.serve(async req=>{if(req.method==='OPTIONS')return new Response(null,{heade
   if(!validId(body.id)||typeof body.token!=='string'||!/^[0-9a-f]{64}$/.test(body.token)||!Array.isArray(body.selected)||body.selected.length>2||!body.selected.every(x=>Number.isInteger(x)&&x>=0&&x<=100))return reply({error:'답안을 확인해주세요.'},400);
   let attempt=(await db('focus_gold_attempts?id=eq.'+body.id+'&token_hash=eq.'+await hash(body.token)+'&limit=1'))[0];if(!attempt)return reply({error:'검사 정보를 확인할 수 없습니다. 다시 시작해주세요.'},403);
   const elapsed=Date.now()-Date.parse(attempt.started_at);if(!attempt.finalized_at){if(elapsed<attempt.min_duration_ms)return reply({error:'검사 진행이 완료된 뒤 답을 제출해주세요.'},409);if(elapsed>86400000)return reply({error:'검사가 만료되었습니다. 다시 시작해주세요.'},410);
-   const passed=[...body.selected].sort((a,b)=>a-b).join(',')===[...attempt.answers].sort((a,b)=>a-b).join(',');
-   const rows=await db('focus_gold_attempts?id=eq.'+body.id+'&finalized_at=is.null','PATCH',{passed,finalized_at:new Date().toISOString(),response_ms:Math.max(0,elapsed-attempt.min_duration_ms)});attempt=rows[0]||(await db('focus_gold_attempts?id=eq.'+body.id))[0];
   }
-  if(attempt.passed)await db('focus_gold_passes?on_conflict=attempt_id','POST',{attempt_id:attempt.id,game_id:attempt.game_id,player_name:attempt.player_name,passed_at:attempt.finalized_at,response_ms:attempt.response_ms},'resolution=ignore-duplicates,return=minimal');
-  return reply({correct:attempt.passed,answers:attempt.answers,passSaved:attempt.passed});
+  return reply(await db('rpc/focus_gold_finish','POST',{p_id:body.id,p_token_hash:await hash(body.token),p_selected:body.selected}));
  }
  return reply({error:'지원하지 않는 요청입니다.'},400);
 }catch(e){console.error('focus-gold-passes request failed',e instanceof SyntaxError?'invalid-json':'request-error');return reply({error:'기록 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.'},e instanceof SyntaxError?400:503);}});
